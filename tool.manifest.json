@@ -1,0 +1,31 @@
+{
+  "name": "patterns",
+  "version": "0.1.0",
+  "description": "Software design pattern index: families, kinds, and metadata, exposed as a read-only MCP resource.",
+  "capabilities": [
+    "list_families",
+    "list_patterns",
+    "search_patterns",
+    "get_pattern"
+  ],
+  "entry_points": {
+    "cli": "patterns-index",
+    "module": "pattern_index",
+    "mcp": "patterns-mcp",
+    "server": "patterns-server"
+  },
+  "inputs": {},
+  "outputs": {},
+  "provenance": "pattern index data derived from the patterns checkout",
+  "mcp": {
+    "transport": "streamable-http",
+    "endpoint": "/mcp",
+    "port": 8080,
+    "read_only_by_default": true,
+    "stdio_entry_point": "patterns-mcp"
+  },
+  "probes": {
+    "liveness": "/healthz",
+    "readiness": "/readyz"
+  }
+}
