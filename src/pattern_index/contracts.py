@@ -4,7 +4,8 @@
 
 | Rule or Invariant | Authority | Enforcement |
 |---|---|---|
-| Gateway-exposed tool set is exactly `TOOL_CONTRACTS` (unique, name-sorted) | fleet-coordination `governance/mcp-registry.yaml`, server `patterns` (policy `patterns_tools`) | `BOUNDARY` `__post_init__` + `tests/unit/test_contracts.py` exact-set test |
+| Gateway-exposed tool set is exactly `TOOL_CONTRACTS` (unique, name-sorted) | fleet-coordination `governance/mcp-registry.yaml`, server `patterns` (policy `patterns_tools`) | `BOUNDARY` `__post_init__` + `tests/unit/test_contracts.py::test_tool_contracts_are_unique_and_name_sorted` |
+| Every boundary entry is a `ToolContract` instance | `ToolBoundary` invariant in this module | `ToolBoundary.__post_init__` + `tests/unit/test_contracts.py::test_boundary_rejects_entries_that_are_not_tool_contracts` |
 | Each tool's effect (READ) matches the gateway policy factory | fleet-toolbox `src/fleet_toolbox/mcp_gateway/policy.py`, `patterns_tools` | `ToolEffect` per contract + exact-effect test |
 | Unknown tools are denied fail-closed (lookup raises; approval check returns True) | fleet-toolbox gateway fail-closed posture | `effect_for` / `requires_approval` + invalid-state tests |
 | WRITE tools (none) require a write grant and approval | `patterns_tools` docstring in fleet-toolbox policy.py | `WRITE_TOOLS` empty set + partition tests |
@@ -64,12 +65,18 @@ class ToolBoundary:
     contracts: tuple[ToolContract, ...]
 
     def __post_init__(self) -> None:
-        if not isinstance(self.server_name, str) or not self.server_name or self.server_name != self.server_name.strip():
+        if (
+            not isinstance(self.server_name, str)
+            or not self.server_name
+            or self.server_name != self.server_name.strip()
+        ):
             raise ValueError(f"server name must be a non-empty stripped string: {self.server_name!r}")
         if not isinstance(self.auth, AuthRequirement):
             raise TypeError(f"auth requirement must be an AuthRequirement: {self.auth!r}")
         if not self.contracts:
             raise ValueError("an MCP boundary must expose at least one tool contract")
+        if not all(isinstance(contract, ToolContract) for contract in self.contracts):
+            raise TypeError(f"every boundary entry must be a ToolContract: {self.contracts!r}")
         names = [c.name for c in self.contracts]
         if len(set(names)) != len(names):
             raise ValueError(f"duplicate tool contracts: {names}")
