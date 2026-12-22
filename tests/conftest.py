@@ -1,8 +1,9 @@
 """Root test configuration: the tier marker comes from the folder a test lives in.
 
-Every test file sits in one of the tier folders (unit/, integration/, contract/, host/, e2e/). This conftest adds the
-matching marker at collection time, so `pytest -m unit` selects tests/unit/ and the other tiers likewise. Test authors
-do not write tier markers by hand: a hand-written tier marker, or a test file at the top of tests/, fails collection.
+Every test file sits in one of the tier folders (unit/, integration/, contract/, host/, e2e/) or in evaluation/ for the
+declarative MCP evaluation evidence. This conftest adds the matching marker at collection time, so `pytest -m unit`
+selects tests/unit/ and the other tiers likewise. Test authors do not write tier markers by hand: a hand-written tier
+marker, or a test file at the top of tests/, fails collection.
 """
 
 import os
@@ -11,7 +12,14 @@ from pathlib import Path
 import pytest
 
 TESTS_ROOT = Path(os.path.dirname(os.path.abspath(__file__)))
-DIRECTORY_MARKERS = {"unit": "unit", "integration": "integration", "contract": "contract", "host": "host", "e2e": "e2e"}
+DIRECTORY_MARKERS = {
+    "unit": "unit",
+    "integration": "integration",
+    "contract": "contract",
+    "host": "host",
+    "e2e": "e2e",
+    "evaluation": "evaluation",
+}
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:

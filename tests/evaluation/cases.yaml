@@ -1,0 +1,287 @@
+# Evaluation evidence for patterns, owned beside its code.
+#
+# Scope: the four READ tools this repository serves - list_families, list_patterns,
+# search_patterns and get_pattern. Each tool has six executable cases plus one
+# blocked transport case.
+#
+# This catalog is the declaration; tests/evaluation/test_cases.py is the executable
+# authority and carries exactly one test per case id (checked by parity tests).
+# Cases are deterministic and offline: every executable case reads a temp copy of the
+# committed site/catalog.json, never the checkout and never the network. A case that
+# would need the streamable-HTTP server is marked blocked with the reason instead of
+# faking a result.
+#
+# Placeholders used in `arrange` / `input`:
+#   $catalog_root  a temp directory holding site/catalog.json copied from the checkout
+#   $pruned        the temp copy rewritten to keep only the named pattern ids
+#
+# Expected statuses follow the central seed: success | error | blocked. success means
+# the call returns its normal payload (a structured empty result included); error
+# means the call reports a failure envelope (ok false); blocked means the dependency
+# is absent from this evaluation.
+
+schema_version: 1
+suite: patterns-evaluation
+owner: patterns
+tools:
+  - list_families
+  - list_patterns
+  - search_patterns
+  - get_pattern
+
+cases:
+  # --- list_families (READ) ---------------------------------------------------
+  - id: list-families-returns-every-catalog-family
+    tool: list_families
+    description: "list_families returns every catalog family, sorted, exactly once"
+    arrange: "$catalog_root: the committed catalog"
+    input: {}
+    expected_status: success
+    expected: {"count": 12, "first": "architecture", "last": "testing", "equals_catalog_header": true}
+    rationale: "The family list is the catalog's navigation contract: every family appears once and the order is stable."
+
+  - id: list-families-matches-the-item-families
+    tool: list_families
+    description: "the returned families equal the sorted unique families of the items"
+    arrange: "$catalog_root: the committed catalog"
+    input: {}
+    expected_status: success
+    expected: {"equals_sorted_unique_item_families": true, "no_empty_family": true}
+    rationale: "The header is derived data; the items are the authority, so both must agree and no empty family leaks in."
+
+  - id: list-families-reads-the-temp-catalog-copy
+    tool: list_families
+    description: "the tool reads the temp catalog copy, not the checkout"
+    arrange: "$pruned keeps only design-patterns and proofs items"
+    input: {}
+    expected_status: success
+    expected: {"families": ["design-patterns", "proofs"]}
+    rationale: "Pinning the catalog root proves the tool has no hidden dependency on the working directory."
+
+  - id: list-families-payload-is-a-json-string-array
+    tool: list_families
+    description: "the MCP text payload decodes to an array of non-empty strings"
+    arrange: "$catalog_root: the committed catalog"
+    input: {}
+    expected_status: success
+    expected: {"is_list": true, "all_non_empty_strings": true}
+    rationale: "The tool boundary is JSON text; the evaluation asserts the decoded shape a client receives."
+
+  - id: list-families-is-deterministic
+    tool: list_families
+    description: "two calls over unchanged state are equal"
+    arrange: "$catalog_root: the committed catalog"
+    input: {}
+    expected_status: success
+    expected: {"calls_equal": true}
+    rationale: "A navigation list that reordered between calls would make clients and caches unstable."
+
+  - id: list-families-ignores-items-with-an-empty-family
+    tool: list_families
+    description: "an item with an empty family does not add an empty string"
+    arrange: "$catalog_root: the committed catalog plus one item whose family is empty"
+    input: {}
+    expected_status: success
+    expected: {"equals_committed_families": true, "no_empty_string": true}
+    rationale: "The loader filters empty families; a client must never receive '' as a family."
+
+  - id: list-families-over-streamable-http-is-blocked
+    tool: list_families
+    description: "calling list_families over the streamable-HTTP transport"
+    arrange: "would need a running patterns-server on :8080 and an MCP client"
+    input: {"transport": "streamable-http"}
+    expected_status: blocked
+    expected: {"reason": "The streamable-HTTP transport needs a running patterns-server (MCP endpoint /mcp on port 8080) and an MCP client; no service is running in this evaluation."}
+    rationale: "The in-process tool is fully covered; the network transport is a real dependency this suite cannot provide."
+
+  # --- list_patterns (READ) --------------------------------------------------
+  - id: list-patterns-unfiltered-returns-the-whole-catalog
+    tool: list_patterns
+    description: "no filter returns every catalog item in catalog order"
+    arrange: "$catalog_root: the committed catalog"
+    input: {}
+    expected_status: success
+    expected: {"count": 93, "ids_in_catalog_order": true, "projected_fields": ["id", "title", "family", "kind", "summary", "source", "tags"]}
+    rationale: "The unfiltered list is the index's complete projection; dropping or reordering an item hides content."
+
+  - id: list-patterns-filters-by-family
+    tool: list_patterns
+    description: "family filters to exactly that family's items"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"family": "design-patterns"}
+    expected_status: success
+    expected: {"count": 25, "every_family": "design-patterns"}
+    rationale: "Family is the primary navigation axis; the filter must neither drop nor admit an item."
+
+  - id: list-patterns-filters-by-kind
+    tool: list_patterns
+    description: "kind filters to exactly that kind's items"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"kind": "proof"}
+    expected_status: success
+    expected: {"count": 6, "every_kind": "proof"}
+    rationale: "Kind is the second axis (a proof is not a design pattern); the filter is applied independently."
+
+  - id: list-patterns-combines-family-and-kind
+    tool: list_patterns
+    description: "family and kind filters intersect"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"family": "design-patterns", "kind": "behavioral"}
+    expected_status: success
+    expected: {"count": 10, "every_family": "design-patterns", "every_kind": "behavioral", "impossible_pair_count": 0}
+    rationale: "Two filters are an AND, not an OR; the count is the intersection and a disjoint pair is empty."
+
+  - id: list-patterns-blank-filters-mean-no-filter
+    tool: list_patterns
+    description: "empty filter strings behave like omitted filters"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"family": "", "kind": ""}
+    expected_status: success
+    expected: {"equals_unfiltered_call": true}
+    rationale: "The MCP schema defaults both arguments to ''; a default call must be the unfiltered call."
+
+  - id: list-patterns-preserves-catalog-order-and-duplicate-ids
+    tool: list_patterns
+    description: "catalog order is kept and the duplicate event-driven id appears twice"
+    arrange: "$catalog_root: the committed catalog"
+    input: {}
+    expected_status: success
+    expected: {"event_driven_occurrences": 2, "event_driven_families_in_order": ["architecture", "providers"], "ids_equal_catalog_ids": true}
+    rationale: "The list is a projection of the catalog, not a de-duplicated set; ids are not unique across families."
+
+  - id: list-patterns-over-streamable-http-is-blocked
+    tool: list_patterns
+    description: "calling list_patterns over the streamable-HTTP transport"
+    arrange: "would need a running patterns-server on :8080 and an MCP client"
+    input: {"transport": "streamable-http"}
+    expected_status: blocked
+    expected: {"reason": "The streamable-HTTP transport needs a running patterns-server (MCP endpoint /mcp on port 8080) and an MCP client; no service is running in this evaluation."}
+    rationale: "The in-process tool is fully covered; the network transport is a real dependency this suite cannot provide."
+
+  # --- search_patterns (READ) ------------------------------------------------
+  - id: search-patterns-finds-observer
+    tool: search_patterns
+    description: "the observer query returns the observer pattern with its projection"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"query": "observer"}
+    expected_status: success
+    expected: {"ids": ["observer"], "projected_fields": ["id", "title", "family", "kind", "summary"]}
+    rationale: "A single exact hit pins the search projection and shows the result is the pattern, not a fuzzy guess."
+
+  - id: search-patterns-is-case-insensitive
+    tool: search_patterns
+    description: "OBSERVER and Observer return the same results as observer"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"query": "OBSERVER"}
+    expected_status: success
+    expected: {"equals_lowercase_query": true}
+    rationale: "The query is normalized before matching; casing must not change the answer."
+
+  - id: search-patterns-matches-any-indexed-field
+    tool: search_patterns
+    description: "matches come from id, title, summary or tags, not from family or kind"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"query": "proof"}
+    expected_status: success
+    expected: {"ids_equal_recomputed_haystack": true, "includes_non_proof_kind_items": true}
+    rationale: "The haystack is exactly id/title/summary/tags; proof matches proof-kind items and two items that only mention proofs."
+
+  - id: search-patterns-blank-query-returns-nothing
+    tool: search_patterns
+    description: "an empty or whitespace query returns no results"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"query": "   "}
+    expected_status: success
+    expected: {"results": []}
+    rationale: "An empty substring would match every item; the loader refuses it instead of returning the whole catalog."
+
+  - id: search-patterns-no-match-returns-an-empty-list
+    tool: search_patterns
+    description: "a query with no match returns an empty list, not an error"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"query": "zzz-no-match"}
+    expected_status: success
+    expected: {"results": []}
+    rationale: "No match is empty state: the tool answers with [] so a client can distinguish it from a failed call."
+
+  - id: search-patterns-reads-the-temp-catalog-copy
+    tool: search_patterns
+    description: "after pruning the temp copy to observer, proof no longer matches"
+    arrange: "$pruned keeps only observer"
+    input: {"query": "proof"}
+    expected_status: success
+    expected: {"proof_results": [], "observer_results": ["observer"]}
+    rationale: "Both a negative and a positive query prove the search reads the temp catalog and nothing else."
+
+  - id: search-patterns-over-streamable-http-is-blocked
+    tool: search_patterns
+    description: "calling search_patterns over the streamable-HTTP transport"
+    arrange: "would need a running patterns-server on :8080 and an MCP client"
+    input: {"transport": "streamable-http"}
+    expected_status: blocked
+    expected: {"reason": "The streamable-HTTP transport needs a running patterns-server (MCP endpoint /mcp on port 8080) and an MCP client; no service is running in this evaluation."}
+    rationale: "The in-process tool is fully covered; the network transport is a real dependency this suite cannot provide."
+
+  # --- get_pattern (READ) ----------------------------------------------------
+  - id: get-pattern-returns-known-metadata
+    tool: get_pattern
+    description: "a known id returns ok with its metadata"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"pattern_id": "observer"}
+    expected_status: success
+    expected: {"ok": true, "id": "observer", "title": "Observer", "family": "design-patterns", "kind": "behavioral"}
+    rationale: "The metadata envelope is the tool's contract: ok true and the same fields list_patterns projects."
+
+  - id: get-pattern-unknown-id-is-a-structured-miss
+    tool: get_pattern
+    description: "an unknown id returns ok false with an error naming it"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"pattern_id": "no-such-pattern-xyz"}
+    expected_status: error
+    expected: {"ok": false, "error": "unknown pattern: no-such-pattern-xyz"}
+    rationale: "A miss is a structured failure envelope, not an exception; the error names the id the caller asked for."
+
+  - id: get-pattern-duplicate-id-returns-the-first-catalog-item
+    tool: get_pattern
+    description: "the duplicate event-driven id resolves to its first catalog occurrence"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"pattern_id": "event-driven"}
+    expected_status: success
+    expected: {"ok": true, "family": "architecture", "title": "Event-Driven Architecture"}
+    rationale: "Lookup is first-match over catalog order; the architecture style wins over the providers mapping."
+
+  - id: get-pattern-agrees-with-list-patterns-for-every-id
+    tool: get_pattern
+    description: "every unique id resolves to the fields list_patterns projects for it"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"pattern_id": "$every unique catalog id"}
+    expected_status: success
+    expected: {"every_unique_id_agrees": true, "unique_ids": 92}
+    rationale: "The two read surfaces must agree; a drift between list and get would make clients see two catalogs."
+
+  - id: get-pattern-ids-are-exact-not-prefixes
+    tool: get_pattern
+    description: "a prefix or differently cased id is a miss"
+    arrange: "$catalog_root: the committed catalog"
+    input: {"pattern_id": "observ"}
+    expected_status: error
+    expected: {"ok": false, "case_also_misses": true}
+    rationale: "Ids are opaque exact keys; substring or case-insensitive lookup would resolve the wrong pattern."
+
+  - id: get-pattern-reads-the-temp-catalog-copy
+    tool: get_pattern
+    description: "after pruning the temp copy without observer, observer is a miss"
+    arrange: "$pruned keeps every item except observer"
+    input: {"pattern_id": "observer"}
+    expected_status: error
+    expected: {"ok": false}
+    rationale: "The lookup must read the temp catalog: if it secretly read the checkout, observer would still resolve."
+
+  - id: get-pattern-over-streamable-http-is-blocked
+    tool: get_pattern
+    description: "calling get_pattern over the streamable-HTTP transport"
+    arrange: "would need a running patterns-server on :8080 and an MCP client"
+    input: {"transport": "streamable-http"}
+    expected_status: blocked
+    expected: {"reason": "The streamable-HTTP transport needs a running patterns-server (MCP endpoint /mcp on port 8080) and an MCP client; no service is running in this evaluation."}
+    rationale: "The in-process tool is fully covered; the network transport is a real dependency this suite cannot provide."
