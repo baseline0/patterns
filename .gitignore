@@ -47,3 +47,6 @@ cards/.review-state.json
 
 # Local scenario drill notes
 scenarios/.drill-state.json
+.env
+.env.*
+!.env.example
