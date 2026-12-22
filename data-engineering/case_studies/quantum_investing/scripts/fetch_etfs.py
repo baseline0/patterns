@@ -3,24 +3,25 @@
 
 This script demonstrates integration with the toolboxes/scrapers module
 to discover ETFs that track quantum computing companies.
+
+## Specification Map
+
+| Rule or Invariant | Authority | Enforcement |
+|---|---|---|
+| The toolbox is an installed dependency: the script never mutates `sys.path` | Repository import boundary (no sibling-repo path hacks) | `tests/unit/test_quantum_investing.py::test_fetch_etfs_does_not_mutate_sys_path` |
+| `main` receives its toolbox; only the CLI entry point constructs the concrete one | Dependency-injection intent in this module | `main(toolbox)` signature + `tests/unit/test_quantum_investing.py::test_fetch_etfs_main_uses_the_injected_toolbox` |
 """
 
 import asyncio
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent.parent / "toolboxes" / "src"))
 
 from toolboxes.scrapers import ETFFinderToolbox
 
 
-async def main():
-    """Fetch and display quantum computing ETFs."""
+async def main(toolbox: ETFFinderToolbox) -> None:
+    """Fetch and display quantum computing ETFs with the injected toolbox."""
     print("🔬 Quantum Computing ETF Finder")
     print("=" * 50)
     print()
-
-    toolbox = ETFFinderToolbox()
 
     # Search for quantum computing ETFs
     query = {
@@ -57,4 +58,4 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main(ETFFinderToolbox()))

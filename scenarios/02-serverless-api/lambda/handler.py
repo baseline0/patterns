@@ -7,12 +7,23 @@ Demonstrates core Lambda + API Gateway patterns:
 - Path parameters (/{name})
 - Error handling (404, 400, 500)
 - Structured logging
+
+## Specification Map
+
+| Rule or Invariant | Authority | Enforcement |
+|---|---|---|
+| A path parameter is URL-decoded; a decode failure is logged with its traceback and the raw name is kept | API Gateway path-parameter contract in this module | narrowed `except (TypeError, UnicodeDecodeError)` + `tests/unit/test_serverless_handler.py::test_decode_failure_is_logged_with_its_traceback` |
+| Routing misses and unexpected failures return the API Gateway error envelope (404/500), never an uncaught exception | Lambda handler contract in this module | `error_response` + `tests/unit/test_serverless_handler.py::test_unknown_route_returns_the_404_envelope` and `::test_unexpected_failure_returns_the_500_envelope` |
 """
 
 import json
+import logging
 import os
 from datetime import datetime
 from typing import Any
+from urllib.parse import unquote
+
+logger = logging.getLogger(__name__)
 
 
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
@@ -88,11 +99,10 @@ def handle_hello_with_name(name: str) -> dict[str, Any]:
     """
     # Decode URL-encoded name (Python doesn't do this automatically)
     try:
-        from urllib.parse import unquote
-
         name = unquote(name)
-    except Exception:
-        pass
+    except (TypeError, UnicodeDecodeError) as exc:
+        # Keep the raw value, but leave the traceback in the log instead of swallowing it.
+        logger.warning("could not URL-decode path parameter %r; using it raw", name, exc_info=exc)
 
     # Validate name
     if not name or len(name) == 0:

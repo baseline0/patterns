@@ -9,13 +9,24 @@ Run with:
 Then visit:
     http://localhost:8000/docs (Swagger UI)
     http://localhost:8000/redoc (ReDoc)
+
+## Specification Map
+
+| Rule or Invariant | Authority | Enforcement |
+|---|---|---|
+| Request filters reach SQLite only as bound parameters | SQLite parameter-binding contract; FastAPI query model in this module | `?` placeholders in `get_observations` / `get_monthly_metrics` + `tests/unit/test_quantum_investing.py::test_observations_binds_the_station_filter_as_data` and `::test_monthly_metrics_binds_the_station_filter_as_data` |
+| Sort direction is a closed set (`asc`/`desc`) mapped to a constant SQL fragment, never interpolated from the request | `/api/observations` contract in this module | `Literal["asc", "desc"]` annotation + `_ORDER_BY` whitelist + `tests/unit/test_quantum_investing.py::test_observations_rejects_a_sort_order_outside_the_whitelist` |
 """
 
 import sqlite3
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
+
+# Sort directions the API accepts, mapped to constant SQL fragments.
+_ORDER_BY: dict[str, str] = {"asc": "ASC", "desc": "DESC"}
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -82,26 +93,32 @@ async def health():
 async def get_observations(
     station_id: str | None = Query(None, description="Filter by station (winnipeg_pearson, brandon)"),
     limit: int = Query(100, ge=1, le=1000, description="Max records to return"),
-    order: str = Query("desc", description="Sort order: asc or desc"),
+    order: Literal["asc", "desc"] = Query("desc", description="Sort order: asc or desc"),
 ):
     """
     Get historical weather observations.
 
     Returns raw or cleaned weather data from the bronze/silver layer.
     """
+    direction = _ORDER_BY.get(order)
+    if direction is None:
+        # Defense in depth for direct callers; FastAPI already rejects this at the boundary.
+        raise HTTPException(status_code=422, detail="order must be 'asc' or 'desc'")
+
     try:
         conn = sqlite3.connect(str(BRONZE_DB))
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
 
         query = "SELECT * FROM raw_weather WHERE 1=1"
-        params = []
+        params: list[object] = []
 
         if station_id:
             query += " AND station_id = ?"
             params.append(station_id)
 
-        query += f" ORDER BY date {order.upper()} LIMIT ?"
+        # The direction comes from the whitelist above, never from the raw request value.
+        query += f" ORDER BY date {direction} LIMIT ?"
         params.append(limit)
 
         cursor.execute(query, params)
