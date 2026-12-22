@@ -1,4 +1,6 @@
-# patterns/papers
+# patterns/papers Agent Guidelines
+
+**Governing Standard**: `~/projects/AGENTS.md` and `fleet-base/STANDARDS.md`; repo guide: `../AGENTS.md`.
 
 Imported paper content and local rendering. Import metadata from a `tool-lit-review` export, author concepts,
 equations, and claims as learnable entities, and render with committed local tools.
@@ -6,26 +8,31 @@ equations, and claims as learnable entities, and render with committed local too
 This folder does **not** download, fetch, parse, or index papers. `tool-lit-review` owns acquisition and analysis;
 `tool-rag` owns indexing and retrieval.
 
-## Quick Commands
+Universal rules: `~/projects/AGENTS.md`.
+
+## Commands
 
 ```bash
 just -f papers/justfile import-export /tmp/papers.json   # Import a local tool-lit-review content export
 just -f papers/justfile render <arxiv-id>                # Generate HTML visualization from committed YAML
 just -f papers/justfile list                             # List all papers in the knowledge base
+just -f papers/justfile test                             # pytest papers/tests (no tests yet)
+just -f papers/justfile ci                               # fmt + check + test
 ```
 
 ## Workflow
 
 1. **Acquire elsewhere**: in `tool-lit-review`, search, select, fetch, then run `content-export`.
-2. **Import**: read the schema-v1 export → update committed YAML, preserving authored fields.
-3. **Render**: convert committed YAML → committed HTML (concept map, equations, Q&A).
+2. **Import**: read the schema-v1 export -> update committed YAML, preserving authored fields.
+3. **Render**: convert committed YAML -> committed HTML (concept map, equations, Q&A).
 4. **Serve**: access at `papers/<arxiv-id>/index.html`.
 
 No step here calls the network or imports a sibling repo at runtime.
 
-## Paper Format
+## Paper format
 
 Each paper is stored as `content/arxiv-<id>.yaml`. The importer owns the `source` block; authors own everything else:
+
 ```yaml
 arxiv_id: 2401.12345
 title: "Paper Title"
@@ -78,20 +85,19 @@ citations:
 When `source` has no licence, write an original summary and keep `rights.quotes: none`; the unit gate rejects a missing
 rights block on an imported paper. Short attributed quotes need a licence gate and a human rights check upstream.
 
-## Outputs Generated
+## Outputs generated
 
 For each paper, `papers/<arxiv-id>/`:
-- `README.md` — Paper summary, key contributions, learning path
-- `index.html` — Interactive visualization (concept map, equations, Q&A)
-- `concepts.json` — Concept graph (D3.js data)
-- `equations.md` — LaTeX formulas extracted
-- `glossary.json` — For spaced-repetition learning (patterns unified format)
+
+- `README.md` - paper summary, key contributions, learning path
+- `index.html` - interactive visualization (concept map, equations, Q&A)
+- `concepts.json` - concept graph (D3.js data)
+- `equations.md` - LaTeX formulas extracted
+- `glossary.json` - for spaced-repetition learning (patterns unified format)
 
 ## Integration
 
-- **tool-lit-review**: Paper discovery, download, and the `content-export` contract consumed here
-- **tool-rag**: Semantic search over paper content (indexing and retrieval live there)
-- **math-trace**: Equation extraction and reproducibility
-- **patterns/data-structures**: Cross-reference learning paths
-
-## For universal rules, see `~/.claude/CLAUDE.md`.
+- **tool-lit-review**: paper discovery, download, and the `content-export` contract consumed here
+- **tool-rag**: semantic search over paper content (indexing and retrieval live there)
+- **math-trace**: equation extraction and reproducibility
+- **patterns/data-structures**: cross-reference learning paths

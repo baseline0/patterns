@@ -1,7 +1,5 @@
 # Papers: imported content and local rendering. Acquisition lives in tool-lit-review.
 
-import '../just/repo-push.just'
-
 [group("papers")]
 import-export EXPORT:
     uv run python tools/ingest.py import-export --export {{EXPORT}}

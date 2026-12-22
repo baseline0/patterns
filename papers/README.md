@@ -39,4 +39,4 @@ licence, overviews are original summaries with `quotes: none`; no PDF text or qu
 first real imports are `2409.13788v1` (TSP quantum-genetic comparison) and `2405.02850v7` (Halfway Escape Optimization),
 both rendered from a local `qiea` export.
 
-See [CLAUDE.md](CLAUDE.md) for the format and commands.
+See [AGENTS.md](AGENTS.md) for the format and commands.
