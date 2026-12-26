@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hmac
 import logging
-import os
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -23,6 +22,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
 from .mcp_server import build_server
+from .settings import Settings
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ def _check_ready(data_dir: Path) -> dict[str, object]:
 
 
 def _build_http_app(mcp_instance: Any) -> FastAPI:
-    data_dir = Path(os.environ.get("FLEET_DATA_DIR", "/data"))
+    data_dir = Settings.from_env().data_dir
     streamable_app = mcp_instance.streamable_http_app(streamable_http_path="/mcp", json_response=True)
     lifespan = getattr(streamable_app.router, "lifespan_context", None)
     app = FastAPI(title="patterns", version="0.1.0", lifespan=lifespan)
@@ -62,7 +62,7 @@ def _build_http_app(mcp_instance: Any) -> FastAPI:
     @app.middleware("http")
     async def auth_middleware(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         path = request.url.path.rstrip("/") or "/"
-        fleet_key = os.environ.get("FLEET_API_KEY") or ""
+        fleet_key = Settings.from_env().fleet_api_key
         if _auth_required(path, fleet_key) and not _is_authorized(request.headers.get("authorization"), fleet_key):
             return JSONResponse({"detail": "Unauthorized"}, status_code=401)
         return await call_next(request)
