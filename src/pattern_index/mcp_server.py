@@ -1,4 +1,6 @@
-"""Read-only MCP server exposing the patterns index to tool-* repos."""
+"""
+Read-only MCP server exposing the patterns index to tool-* repos.
+"""
 
 from __future__ import annotations
 
@@ -19,30 +21,67 @@ def list_families_tool() -> str:
 
 def list_patterns_tool(family: str = "", kind: str = "") -> str:
     items = list_patterns(family=family or None, kind=kind or None)
-    return json.dumps([{"id": i.id, "title": i.title, "family": i.family, "kind": i.kind, "summary": i.summary,
-                       "source": i.source, "tags": i.tags} for i in items], ensure_ascii=False)
+    return json.dumps(
+        [
+            {
+                "id": i.id,
+                "title": i.title,
+                "family": i.family,
+                "kind": i.kind,
+                "summary": i.summary,
+                "source": i.source,
+                "tags": i.tags,
+            }
+            for i in items
+        ],
+        ensure_ascii=False,
+    )
 
 
 def search_patterns_tool(query: str) -> str:
     items = search_patterns(query)
-    return json.dumps([{"id": i.id, "title": i.title, "family": i.family, "kind": i.kind, "summary": i.summary} for i in items],
-                      ensure_ascii=False)
+    return json.dumps(
+        [{"id": i.id, "title": i.title, "family": i.family, "kind": i.kind, "summary": i.summary} for i in items],
+        ensure_ascii=False,
+    )
 
 
 def get_pattern_tool(pattern_id: str) -> str:
     item = get_pattern(pattern_id)
     if item is None:
         return json.dumps({"ok": False, "error": f"unknown pattern: {pattern_id}"})
-    return json.dumps({"ok": True, "id": item.id, "title": item.title, "family": item.family, "kind": item.kind,
-                       "summary": item.summary, "source": item.source, "tags": item.tags}, ensure_ascii=False)
+    return json.dumps(
+        {
+            "ok": True,
+            "id": item.id,
+            "title": item.title,
+            "family": item.family,
+            "kind": item.kind,
+            "summary": item.summary,
+            "source": item.source,
+            "tags": item.tags,
+        },
+        ensure_ascii=False,
+    )
 
 
 def build_server() -> MCPServer:
     server = MCPServer("patterns")
-    server.add_tool(list_families_tool, name="list_families", description="List pattern families.", annotations=READ_ONLY)
-    server.add_tool(list_patterns_tool, name="list_patterns", description="List patterns, optionally filtered by family/kind.", annotations=READ_ONLY)
-    server.add_tool(search_patterns_tool, name="search_patterns", description="Search patterns by text.", annotations=READ_ONLY)
-    server.add_tool(get_pattern_tool, name="get_pattern", description="Get one pattern's metadata.", annotations=READ_ONLY)
+    server.add_tool(
+        list_families_tool, name="list_families", description="List pattern families.", annotations=READ_ONLY
+    )
+    server.add_tool(
+        list_patterns_tool,
+        name="list_patterns",
+        description="List patterns, optionally filtered by family/kind.",
+        annotations=READ_ONLY,
+    )
+    server.add_tool(
+        search_patterns_tool, name="search_patterns", description="Search patterns by text.", annotations=READ_ONLY
+    )
+    server.add_tool(
+        get_pattern_tool, name="get_pattern", description="Get one pattern's metadata.", annotations=READ_ONLY
+    )
     return server
 
 

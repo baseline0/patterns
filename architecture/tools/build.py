@@ -1,4 +1,5 @@
-"""Build the canonical architecture catalogue, graph, and review cards from committed YAML.
+"""
+Build the canonical architecture catalogue, graph, and review cards from committed YAML.
 
 Sources: content/catalogue.yaml plus content/styles, content/tactics, and content/quality-attributes. No network and no
 sibling-runtime imports.
@@ -362,3 +363,4 @@ def list() -> None:
 
 if __name__ == "__main__":
     app()
+
