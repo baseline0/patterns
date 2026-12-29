@@ -1,4 +1,6 @@
-"""CLI for the patterns index."""
+"""
+CLI for the patterns index.
+"""
 
 from __future__ import annotations
 
@@ -19,7 +21,9 @@ def families_command(root: Path | None = typer.Option(None, "--root")) -> None:
 
 
 @app.command("list")
-def list_command(family: str | None = typer.Option(None, "--family"), root: Path | None = typer.Option(None, "--root")) -> None:
+def list_command(
+    family: str | None = typer.Option(None, "--family"), root: Path | None = typer.Option(None, "--root")
+) -> None:
     for item in list_patterns(family=family, root=root):
         typer.echo(f"{item.id}\t{item.family}\t{item.title}")
 
@@ -36,8 +40,20 @@ def show_command(pattern_id: str, root: Path | None = typer.Option(None, "--root
     if item is None:
         typer.echo(f"not found: {pattern_id}", err=True)
         raise typer.Exit(code=1)
-    typer.echo(json.dumps({"id": item.id, "title": item.title, "family": item.family, "kind": item.kind,
-                           "summary": item.summary, "source": item.source, "tags": item.tags}, indent=2))
+    typer.echo(
+        json.dumps(
+            {
+                "id": item.id,
+                "title": item.title,
+                "family": item.family,
+                "kind": item.kind,
+                "summary": item.summary,
+                "source": item.source,
+                "tags": item.tags,
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":

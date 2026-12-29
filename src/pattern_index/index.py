@@ -1,13 +1,15 @@
-"""Load the committed site/catalog.json index."""
+"""
+Load the committed site/catalog.json index.
+"""
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .constants import REPO_ROOT
-from typing import Any
 
 
 def _root() -> Path:
